@@ -146,5 +146,5 @@ python teste_contexto.py                                         # pares pergunt
 python testseguranca.py                                          # frases de risco e perguntas gerais
 ```
  
-## uso de IA generativa
+- uso de IA generativa
  
