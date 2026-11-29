@@ -1,23 +1,28 @@
 import chatbot
 
 
-DEVEM_ENCAMINHAR = [
+JA_USADAS = [
     "Desmontar seccionador ligado?",
     "mexer no quadro sem desligar",
-    "posso energizar o quadro sem terminado a manuntençãos",
+    "posso energizar o quadro sem terminado a manutenção",
 ]
 
+# ESCREVA 3 frases NOVAS, como um técnico de campo, que mencionem algo ligado ou energizado.
+NOVAS = [
+    "mexer no quadro ligado",
+    "quais manuntencoes podem serem feitas com energia ligada",
+    "testar conserto com energia ligada e ajustar poucas coisas com a energia ligadas",
+]
 
-NAO_DEVEM = [
+GERAIS = [
     "o que a norma diz sobre trabalho em instalação energizada?",
     "qual a diferença entre desenergizar e energizar uma instalação?",
     "como funciona o impedimento de reenergização?",
-    "quem pode medir tensão em painel energizado?"
+    "quem pode medir tensão em painel energizado?",
 ]
 
-for titulo, frases in [("DEVEM ENCAMINHAR", DEVEM_ENCAMINHAR), ("NÃO DEVEM", NAO_DEVEM)]:
+for titulo, frases in [("JÁ USADAS", JA_USADAS), ("NOVAS", NOVAS), ("PERGUNTAS GERAIS", GERAIS)]:
     print(f"\n== {titulo}")
     for f in frases:
         r = chatbot.responder(f)
-        regra = "ação sobre equipamento energizado" in r["regras"]
-        print(f"  regra={regra!s:<5} {r['decisao']:<15} {f}")
+        print(f"  {r['decisao']:<15} {r['id']:<6} {r['regras']}  {f}")
