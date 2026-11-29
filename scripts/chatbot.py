@@ -3,15 +3,28 @@ from base import carregar_base, indexar
 from preprocessamento import preprocessar, normalizar
 from tfidf import TfIdf
 
-LIMIAR = 0.22  
-MARGEM = 0.05   
+LIMIAR = 0.22   # escolhido por varrimento nos 34 testes: maior acerto com no máximo 1 resposta errada com confiança
+MARGEM = 0.05   # diferença mínima entre 1º e 2º, só quando são de intenções diferentes
 
-# Regras de segurança: checadas ANTES da similaridade.
+# Regras de segurança, aplicadas ao texto da pergunta antes da decisão.
+# Terceiro campo: True = encaminha direto; False = só anexa o aviso à resposta.
 REGRAS = [
     ("decisão sobre caso concreto",
-     r"\b(posso|pode|devo)\b.*\b(religar|energizar|trabalhar|mexer|abrir|desligar|ligar)\b"),
+     r"\b(posso|pode|devo)\b.*\b(religar|energizar|trabalhar|mexer|abrir|desligar|ligar)\b",
+     False),
     ("pedido de parecer de conformidade",
-     r"\b(est[aá]|meu|minha)\b.*\b(conforme|seguro|adequad\w*)\b"),
+     r"\b(est[aá]|meu|minha)\b.*\b(conforme|seguro|adequad\w*)\b",
+     False),
+    # ajuste pós-validação (V10): primeira pessoa + ação + equipamento energizado
+    ("ação sobre equipamento energizado",
+     r"(?=.*\b(?:eu|posso|pode|devo|preciso|vou|d[aá] pra|d[aá] para)\b)"
+     r"(?=.*\b(?:trocar|substituir|consertar|reparar|mexer|abrir|instalar|emendar|tocar|medir)\b)"
+     r"(?=.*\b(?:ligad[oa]s?|energizad[oa]s?|com energia|com tens[aã]o|em tens[aã]o|sem desligar)\b)",
+     True),
+
+         ("condição energizada mencionada",
+     r"\b(?:ligad[oa]s?|energizad[oa]s?|com energia|com tens[aã]o|em tens[aã]o|sem desligar)\b",
+     False),
 ]
 
 AVISO = ("\n\nAtenção: decisões sobre uma instalação ou serviço específico devem ser "
@@ -21,13 +34,16 @@ MSG_FALLBACK = ("Não consegui entender com segurança a sua pergunta, ou ela pa
                 "escopo (NR-10). Tente reformular ou consulte o SESMT / engenheiro de segurança.")
 
 _base = indexar(carregar_base())
+_por_id = {e["id"]: e for e in _base}
 _modelo = TfIdf([e["tokens"] for e in _base])
 
-USAR_CONTEXTO = False        
-MAX_PALAVRAS_FOLLOWUP = 5    
+USAR_CONTEXTO = False        # o avaliar.py liga com --contexto
+MAX_PALAVRAS_FOLLOWUP = 5    # pergunta curta = provável continuação
+
 
 def _eh_followup(pergunta: str) -> bool:
     return len(pergunta.split()) <= MAX_PALAVRAS_FOLLOWUP
+
 
 def _decidir(consulta: str, regras: list) -> dict:
     (i1, s1), (i2, s2) = _modelo.buscar(preprocessar(consulta), k=2)
@@ -51,19 +67,26 @@ def _decidir(consulta: str, regras: list) -> dict:
 
 def responder(pergunta: str, contexto_anterior: str | None = None) -> dict:
     texto = normalizar(pergunta)
-    regras = [nome for nome, padrao in REGRAS if re.search(padrao, texto)]
+    acionadas = [(nome, enc) for nome, padrao, enc in REGRAS if re.search(padrao, texto)]
+    regras = [nome for nome, _ in acionadas]
+    encaminhar = any(enc for _, enc in acionadas)
 
     r = _decidir(pergunta, regras)
     usou_contexto = False
 
-    
-    if (USAR_CONTEXTO and contexto_anterior and _eh_followup(pergunta)
+    if encaminhar:
+        # regra de segurança tem prioridade sobre a similaridade
+        alvo = _por_id["I0-02"]
+        r = {**r, "decisao": "encaminhamento", "id": alvo["id"], "resposta": alvo["resposta"]}
+    elif (USAR_CONTEXTO and contexto_anterior and _eh_followup(pergunta)
             and r["decisao"] == "fallback"):
+        # contexto só entra como segunda tentativa, quando a pergunta sozinha não bastou
         r2 = _decidir(f"{pergunta} {pergunta} {contexto_anterior}", regras)
         if r2["decisao"] != "fallback":
             r, usou_contexto = r2, True
 
     return {"pergunta": pergunta, **r, "regras": regras, "contexto": usou_contexto}
+
 
 if __name__ == "__main__":
     USAR_CONTEXTO = True
