@@ -2,6 +2,7 @@ import re
 from base import carregar_base, indexar
 from preprocessamento import preprocessar, normalizar
 from tfidf import TfIdf
+import argparse
 
 LIMIAR = 0.22   # escolhido por varrimento nos 34 testes: maior acerto com no máximo 1 resposta errada com confiança
 MARGEM = 0.05   # diferença mínima entre 1º e 2º, só quando são de intenções diferentes
@@ -87,9 +88,16 @@ def responder(pergunta: str, contexto_anterior: str | None = None) -> dict:
 
     return {"pergunta": pergunta, **r, "regras": regras, "contexto": usou_contexto}
 
+def main():
+    global USAR_CONTEXTO
+    parser = argparse.ArgumentParser(description="Watt - chatbot NR-10")
+    parser.add_argument("-v", "--verbose", action="store_true",
+                        help="mostra o rastreamento da decisão")
+    parser.add_argument("--sem-contexto", action="store_true",
+                        help="desliga o uso do contexto da pergunta anterior")
+    args = parser.parse_args()
 
-if __name__ == "__main__":
-    USAR_CONTEXTO = True
+    USAR_CONTEXTO = not args.sem_contexto
     anterior = None
     print("Watt (digite 'sair' para encerrar)")
     while True:
@@ -98,5 +106,11 @@ if __name__ == "__main__":
             break
         r = responder(p, anterior)
         print(f"\nWatt: {r['resposta']}")
-        print(f"[{r['decisao']} | {r['id']} | score {r['score']} | margem {r['margem']} | regras {r['regras']} | contexto {r['contexto']}]")
+        if args.verbose:
+            print(f"[{r['decisao']} | {r['id']} (2º: {r['segundo']}) | "
+                  f"score {r['score']} | margem {r['margem']} | "
+                  f"regras {r['regras']} | contexto {r['contexto']}]")
         anterior = p
+
+if __name__ == "__main__":
+    main()
