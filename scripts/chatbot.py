@@ -66,7 +66,11 @@ def _decidir(consulta: str, regras: list) -> dict:
             "score": round(s1, 3), "margem": round(margem, 3), "resposta": resposta}
 
 
-def responder(pergunta: str, contexto_anterior: str | None = None) -> dict:
+def responder(pergunta: str, contexto_anterior: str | None = None,
+              usar_contexto: bool | None = None) -> dict:
+    if usar_contexto is None:          # compatível com o avaliar.py, que liga o global
+        usar_contexto = USAR_CONTEXTO
+
     texto = normalizar(pergunta)
     acionadas = [(nome, enc) for nome, padrao, enc in REGRAS if re.search(padrao, texto)]
     regras = [nome for nome, _ in acionadas]
